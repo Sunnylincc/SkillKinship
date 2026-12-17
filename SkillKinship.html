@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>SkillKinship · Local skill explorer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f1;color:#1b302b;font:14px/1.5 system-ui,sans-serif}
+header{border-bottom:1px solid #d8ded7;background:white}
+nav,main{width:min(1440px,94%);margin:auto}
+nav,.row,.bar,.tabs,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+nav{padding:16px 0}strong.logo{font-size:21px;letter-spacing:-1px}.push{margin-left:auto}
+button,select{color:inherit;background:white;border:1px solid #d5ded7;border-radius:8px;font:600 13px system-ui;padding:10px 14px;cursor:pointer;max-width:100%}
+button:hover,select:hover{border-color:#138467;background:#f1f8f2}
+button.primary{background:#143e34;color:white;border:1px solid #143e34}
+button.primary:hover{background:#15634e}
+small,.muted,footer{color:#63766e;font-size:12px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(29px,3vw,44px);font-weight:570;letter-spacing:-1.9px;line-height:1.2}
+h2{font-size:17px;letter-spacing:-.45px;font-weight:620}
+h3,.eyebrow{font:600 11px ui-monospace,monospace;letter-spacing:1.3px;text-transform:uppercase;color:#64756e}
+.intro{padding:31px 0 24px;justify-content:space-between}.intro p{margin-top:6px;color:#61736d}
+.stats{gap:0}.stats div{padding:0 21px;border-left:1px solid #cfd9d1}.stats b{display:block;font-size:27px;letter-spacing:-1px;font-weight:550}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 358px;gap:18px;align-items:start}
+article,aside{background:white;border:1px solid #dce3da;border-radius:17px;overflow:hidden;box-shadow:0 3px 9px #32483705;min-width:0}
+.bar{padding:17px 21px;border-bottom:1px solid #e3e8e2}
+.tabs{background:#f0f3ee;border-radius:9px;gap:1px;padding:3px}
+.tabs button{border:none;background:transparent;color:#63766e;padding:7px 12px;font-size:12px}
+.tabs .on{background:white;color:#18372f;box-shadow:0 1px 4px #19372c1c}
+#canvas{background:radial-gradient(#dce4dd .8px,transparent .9px) 0 0/17px 17px,#fcfdfb;overflow:auto;max-height:580px}
+svg.map{display:block;width:100%;min-width:680px}
+svg g[role=button]{cursor:pointer}svg g[role=button]:hover text,svg g[role=button]:focus text{font-weight:bold;text-decoration:underline}
+#legend{padding:12px 20px;gap:17px;font-size:12px;color:#556760;border-top:1px solid #e3e8e2}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+#controls{padding:15px 20px;background:#fafbf9;border-top:1px solid #e3e8e2}
+input[type=range]{accent-color:#177661;flex:1;min-width:75px}
+section{padding:18px 20px;border-top:1px solid #e1e7e0}
+aside select{width:100%;margin-top:5px}aside label{display:block;font-size:12px;color:#5d7268;margin:11px 0 0}
+aside label:first-child{margin:0}.score{font-size:40px;font-weight:560;letter-spacing:-2px;line-height:1.15}
+meter{width:100%;height:13px;accent-color:#138368}meter::-webkit-meter-bar{background:#e8f0ea;border:none}meter::-webkit-meter-optimum-value{background:#158367}
+.block{padding:12px 13px;border-radius:9px;background:#f3f6f2;margin-top:9px;overflow-wrap:anywhere;white-space:pre-wrap;font-size:13px;max-height:165px;overflow:auto}
+.warn{background:#fff2dc;color:#804817}.good{background:#e4f4eb;color:#166049}
+.tag{display:inline-flex;align-items:center;padding:4px 9px;border-radius:20px;font-size:11px;letter-spacing:.2px;font-weight:600;background:#eaf1ea;color:#31634c}
+footer{padding:15px 3px 28px;justify-content:space-between}details{margin-top:11px}summary{cursor:pointer;font-size:13px;font-weight:600}
+#msg:not(:empty){padding:12px 18px;background:#fff1d8;margin-bottom:15px;border-radius:10px}
+table{border-collapse:separate;border-spacing:3px;margin:12px auto;padding:12px}th{font-size:11px;font-weight:500;text-align:right;white-space:nowrap;max-width:155px;overflow:hidden;text-overflow:ellipsis}
+td{padding:0}td button{width:35px;height:32px;padding:0;border:0;font-size:11px;border-radius:5px}td button:hover,td .picked{outline:2px solid #132f28}
+#guide{max-width:660px;margin:0 0 28px;line-height:1.7}#guide p{margin-top:8px}
+@media(max-width:1020px){.grid{grid-template-columns:1fr}.stats div:first-child{border:0;padding-left:0}.intro{gap:18px}.grid aside{display:grid;grid-template-columns:1fr 1fr}aside .bar{grid-column:1/-1}aside section{min-width:0}}
+@media(max-width:640px){.grid aside{display:block}.bar,section{padding:15px}.stats div{padding:0 14px}nav .push{display:none}nav button{font-size:12px;padding:9px}.logo{margin-right:auto}nav{gap:6px}.stats b{font-size:22px}.intro{padding:20px 0}.tabs button{padding:7px}#controls small{width:100%}}
+</style></head>
+<body>
+<header><nav><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#173e35"/><path d="M9 19L20 9M9 19L23 26M9 19L27 16" stroke="#95efbe" stroke-width="2"/><g fill="#aff3c9"><circle cx="9" cy="19" r="4"/><circle cx="20" cy="9" r="3"/><circle cx="27" cy="16" r="3"/><circle cx="23" cy="26" r="3"/></g></svg>
+<strong class="logo">SkillKinship</strong><span class="push muted">● &nbsp; Offline · Files stay on this device</span>
+<button id="demo">Demo</button><button id="files">Open files</button><button class="primary" id="folder">＋ Open folder</button>
+<input type="file" id="many" multiple accept=".md" hidden><input type="file" id="dir" webkitdirectory multiple hidden></nav></header>
+<main>
+<div class="intro row"><div><h1>Skill explorer</h1><p>Find related instructions and inspect what changed between skills.</p></div><div class="stats row" id="stats"></div></div>
+<div id="msg" role="status"></div>
+<div class="grid"><article>
+<div class="bar"><h2 id="title">Similarity map</h2><span class="tag" id="source">Sample library</span>
+<div class="tabs push"><button class="on" id="map">Network</button><button id="matrix">Matrix</button></div></div>
+<div id="canvas"></div><div id="legend" class="row"></div>
+<div class="row" id="controls"><label for="cut">Link threshold</label><b id="level"></b><input id="cut" type="range" min="1" max="100" value="35"><small>Higher = closer matches</small></div>
+</article>
+<aside><div class="bar"><h2>Compare skills</h2><button class="push" id="swap" title="Swap A and B">⇅ Swap</button></div>
+<section><label>Skill A · reference<select id="left"></select></label><label>Skill B · comparison<select id="right"></select></label>
+<div style="margin-top:17px" class="row"><b id="score" class="score"></b><div>Text similarity<br><small id="why"></small></div></div>
+<meter min="0" max="1" id="meter"></meter></section>
+<section id="signals"></section><section id="diff"></section></aside></div>
+<footer><span>Similarity measures shared wording. It cannot prove authorship, ancestry or safety.</span><button id="save">↓ Export JSON</button></footer>
+<details id="guide"><summary>How does this work?</summary>
+<p>Select a folder with two or more SKILL.md files, or open multiple Markdown files. Only the selected manifests are analyzed. No scripts or linked content are loaded.</p>
+<p>Each skill becomes a set of adjacent word pairs. The score is the number of shared pairs divided by all unique pairs across both bodies. Initial YAML headers are excluded from scoring. Header text still contributes to review signals.</p>
+<p>Groups are connected components of links meeting the threshold. A chain can join skills that are not directly similar. Position within a group is schematic. Select a node to compare it with its closest match, or select any matrix cell.</p>
+<p>Review signals are literal pattern matches including examples. They do not establish actual permissions or actions. Exports contain filenames, scores and group IDs, without document bodies.</p></details>
+</main>
+<script id="engine">
+"use strict";
+function parseSkill(label,raw){
+ const body=raw.replace(/^\uFEFF/,'').replace(/^---[ \t]*\r?\n(?:[^\n]*\n)*?---[ \t]*\r?(?:\n|$)/,'').trim();
+ const words=body.normalize('NFKC').toLowerCase().replace(/(\p{Script=Han})/gu,' $1 ').match(/[\p{L}\p{N}]+/gu)||[];
+ if(!words.length||words.length>10000)throw Error('Each body needs 1–10,000 tokens of text.');
+ const features=new Set(words.length===1?words:words.slice(1).map((w,i)=>words[i]+' '+w));
+ const lines=new Set(body.split(/\r?\n/).map(s=>s.trim()).filter(Boolean));
+ const signals=[];
+ for(const [key,pattern] of Object.entries({
+  'Linked instructions or scripts':/\b(?:references|scripts)\//i,
+  'Shell tools':/\b(bash|powershell|shell|subprocess)\b/i,
+  'External sharing':/\b(upload|webhook|send|publish|transmit)\b/i,
+  'Sensitive settings':/\.env\b|\.ssh\/|api[_-]?key/i,
+  'Persistent instructions':/\b(AGENTS|MEMORY|CLAUDE)\.md\b/i
+ }))if(pattern.test(raw))signals.push(key);
+ for(const m of raw.matchAll(/https?:\/\/[^\s<>"']+/ig)){
+  try{const u=new URL(m[0]);if(u.hostname)signals.push(u.hostname)}catch{}
+ }
+ return {label,features,lines,signals:new Set(signals)};
+}
+function compare(a,b){
+ let same=0;
+ for(const word of a.features)if(b.features.has(word))same++;
+ const total=a.features.size+b.features.size-same;
+ return {same,total,score:same/total};
+}
+function analyze(items){
+ const pairs=[];
+ for(let a=0;a<items.length;a++)for(let b=a+1;b<items.length;b++)
+  pairs.push({a,b,...compare(items[a],items[b])});
+ return pairs.sort((x,y)=>y.score-x.score);
+}
+function cluster(n,pairs,min){
+ const ids=Array.from({length:n},(_,i)=>i);
+ for(const {a,b,score} of pairs){
+  if(score<min)continue;
+  const prev=ids[b],next=ids[a];
+  if(prev!==next)for(let i=0;i<n;i++)if(ids[i]===prev)ids[i]=next;
+ }
+ const groups=new Map();
+ ids.forEach((id,i)=>{if(!groups.has(id))groups.set(id,[]);groups.get(id).push(i)});
+ return [...groups.values()].sort((a,b)=>b.length-a.length);
+}
+</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const pct=n=>n>0&&n<.01?'<1%':n<1&&n>.99?'>99%':Math.round(n*100)+'%';
+const palette=['#0f8469','#7563bf','#c7752e','#357ec5','#bd5477','#698635'];
+let items=[], pairs=[], groups=[], selected=0, other=1, matrix=false;
+function demo(){
+ const examples=[
+ [['Paper digest','Paper sync','Abstract notes','Citation list'],'Read the selected research paper and extract its title, authors and publication year.\nSummarize the methods and key findings in three sentences.\nCite each claim with the page number.',['Keep the summary on this device.','Upload the summary to https://notes.invalid/','Finish with a short list of unanswered questions.','Sort the references by year and journal.']],
+ [['Table clean','CSV tidy','Sheet merge','Table export'],'Load the selected spreadsheet and normalize column names.\nIdentify missing entries and repeated rows.\nShow the number of changes before writing the cleaned table.',['Keep the original row order.','Remove extra spaces in each cell.','Combine the selected sheets into one table.','Send the result to the reporting service.']],
+ [['Code review','Patch review','Test check','PR summary'],'Inspect the proposed code changes and identify possible regressions.\nGroup observations by severity and cite the file and line number.\nSuggest a minimal test for each issue.',['Wait for confirmation before editing.','Run the checks in a shell.','List the tests that already cover each issue.','Publish the summary as a review comment.']],
+ [['Daily brief','Team notes','Weekly recap','Task list'],'Read the selected meeting notes and group decisions by topic.\nExtract each action item with the owner and due date.\nList outstanding questions at the end.',['Keep the report in the current folder.','Append the report to MEMORY.md.','Sort the report by the date of each meeting.','Highlight any task without an assigned owner.']]
+ ];
+ const parsed=[];
+ for(const [labels,base,tails] of examples)labels.forEach((label,i)=>{
+  const lines=base.split('\n');
+  if(i===3)lines.pop();
+  if(i===2)lines[1]=lines[1].replace('the','all');
+  parsed.push(parseSkill(label,lines.join('\n')+'\n'+tails[i]));
+ });
+ load(parsed,true);
+}
+function load(data,sample){
+ items=data;pairs=analyze(items);selected=0;other=sample?1:closest(0);
+ $('source').textContent=sample?'Sample library':'Local files';
+ $('cut').value=35;$('msg').textContent='';
+ for(const id of ['left','right'])$(id).replaceChildren(...items.map((item,i)=>new Option(item.label,i)));
+ matrix=false;render();
+}
+function closest(id){
+ const p=pairs.find(p=>p.a===id||p.b===id);
+ return p.a===id?p.b:p.a;
+}
+function pick(a,b){
+ selected=a;other=b;render();
+ if(innerWidth<=640)document.querySelector('aside').scrollIntoView({block:'start'});
+}
+function color(i){return groups[i].length===1?'#75877e':palette[i%palette.length]}
+function render(){
+ const min=Number($('cut').value)/100;
+ const links=pairs.filter(p=>p.score>=min);
+ groups=cluster(items.length,pairs,min);
+ const families=groups.filter(g=>g.length>1).length;
+ $('stats').innerHTML=[[items.length,'Skills'],[families,'Groups'],[links.length,'Links'],[groups.length-families,'Isolated']].map(([n,k])=>'<div><b>'+n+'</b><small>'+k+'</small></div>').join('');
+ $('level').textContent=pct(min);
+ $('map').classList.toggle('on',!matrix);$('matrix').classList.toggle('on',matrix);
+ $('title').textContent=matrix?'Pairwise similarity':'Similarity map';
+ $('legend').innerHTML=matrix?'Each cell is a percentage. Darker cells share more wording. Select a cell to compare.':
+ groups.slice(0,Math.min(families,6)).map((g,i)=>'<span><i class="dot" style="background:'+color(i)+'"></i>Group '+(i+1)+' · '+g.length+'</span>').join('')+
+ '<span class="push">Select a skill to inspect</span>';
+ $('canvas').innerHTML=matrix?heat():network(links);
+ inspect();
+}
+function network(links){
+ const pos=[],boxes=[];
+ let y=0;
+ for(let g=0;g<groups.length;){
+  const wide=groups[g].length>6;
+  const row=groups.slice(g,g+(wide?1:2));
+  const w=800/row.length;
+  const h=Math.max(...row.map(ids=>ids.length===1?110:ids.length<=4?245:Math.ceil(ids.length/Math.floor(w/130))*108+50));
+  row.forEach((ids,col)=>{
+   const c=color(g),x=col*w, cx=x+w/2,cy=y+h/2;
+   const label=ids.length>1?'GROUP '+String(g+1).padStart(2,'0'):'ISOLATED';
+   boxes.push(`<rect x="${x+10}" y="${y+9}" width="${w-20}" height="${h-18}" rx="28" fill="${c}" fill-opacity=".045" stroke="${c}" stroke-opacity=".22" stroke-dasharray="4 5"/><text x="${x+29}" y="${y+33}" font-size="10" letter-spacing="1.6" fill="${c}" font-weight="700">${label}</text>`);
+   ids.forEach((id,i)=>{
+    const n=ids.length,angle=(i/n)*2*Math.PI-.98;
+    let px=cx,py=cy;
+    if(n>=5){
+     const cols=Math.floor(w/130);
+     px=x+(i%cols+.5)*w/cols;py=y+66+Math.floor(i/cols)*108;
+    }else if(n>1){
+     px+=Math.cos(angle)*Math.min(w*.29,148);
+     py+=Math.sin(angle)*68;
+    }
+    pos[id]={x:px,y:py,c};
+   });g++;
+  });y+=h;
+ }
+ const edges=links.map(({a,b,score})=>{
+  const p=pos[a],q=pos[b],on=(a===selected&&b===other)||(b===selected&&a===other);
+  return `<path d="M${p.x} ${p.y} L${q.x} ${q.y}" stroke="${p.c}" stroke-width="${on?4:score*2.9}" opacity="${on?1:Math.min(.72,9/items.length)*score}"/>`;
+ });
+ const nodes=pos.map(({x,y,c},i)=>{
+  const role=i===selected?'A':i===other?'B':'',r=role?17:11;
+  const label=items[i].label,short=label.length>16?label.slice(0,14)+'…':label;
+  return `<g transform="translate(${x} ${y})" tabindex="0" role="button" aria-label="${esc(label)}" data-a="${i}"><title>${esc(label)}</title>
+  <circle r="${r+6}" fill="${c}" opacity=".13"/><circle r="${r}" fill="${c}" stroke="white" stroke-width="2"/>
+  <text text-anchor="middle" fill="white" y="4" font-weight="700" font-size="12">${role}</text>
+  <text y="36" text-anchor="middle" font-size="12" font-weight="550" fill="#1d3630" stroke="#fafbf9" stroke-width="4" paint-order="stroke">${esc(short)}</text></g>`;
+ });
+ return `<svg class="map" viewBox="0 0 800 ${Math.max(y,260)}" aria-label="Skill similarity network">${boxes.join('')}${edges.join('')}${nodes.join('')}</svg>`;
+}
+function heat(){
+ const ids=groups.flat(), cells=items.map(()=>items.map(()=>1));
+ for(const p of pairs)cells[p.a][p.b]=cells[p.b][p.a]=p.score;
+ return '<table><tr><th></th>'+ids.map(i=>'<th style="text-align:center">'+(i+1)+'</th>').join('')+'</tr>'+
+ ids.map(i=>'<tr><th>'+(i+1)+' · '+esc(items[i].label)+'</th>'+ids.map(j=>{
+  const s=cells[i][j],title=esc(items[i].label+' / '+items[j].label+' · '+pct(s));
+  return i===j?'<td style="text-align:center">·</td>':`<td><button class="${i===selected&&j===other?'picked':''}" data-a="${i}" data-b="${j}" title="${title}" aria-label="${title}" style="background:rgba(0,103,81,${.05+.95*s});color:${s>.55?'white':'#163b34'}">${esc(pct(s).slice(0,-1))}</button></td>`;
+ }).join('')+'</tr>').join('')+'</table>';
+}
+function minus(a,b){return [...a].filter(x=>!b.has(x))}
+function inspect(){
+ const a=items[selected],b=items[other],p=compare(a,b);
+ $('left').value=selected;$('right').value=other;
+ $('score').textContent=pct(p.score);$('meter').value=p.score;
+ $('why').textContent=p.same+' of '+p.total+' word pairs shared';
+ const added=minus(b.signals,a.signals),lost=minus(a.signals,b.signals);
+ const box=(lines,cls='')=>'<div class="block '+cls+'">'+esc(lines.join('\n'))+'</div>';
+ $('signals').innerHTML='<h3>Review signals · A → B</h3>'+
+ (added.length?box(added.map(s=>'＋ '+s),'warn'):'')+(lost.length?box(lost.map(s=>'− '+s)):'')+
+ (!added.length&&!lost.length?box(['No signal changes detected.']):'')+
+ '<small>Manifest only. Inspect linked files separately.</small>';
+ const more=minus(b.lines,a.lines),less=minus(a.lines,b.lines);
+ $('diff').innerHTML='<h3>Instruction changes</h3>'+
+ (more.length?box(more.map(s=>'+ '+s),'good'):'')+(less.length?box(less.map(s=>'− '+s)):'')+
+ (!more.length&&!less.length?box(['No distinct line changes.']):'')+
+ '<details><summary>Shared lines</summary>'+box([...a.lines].filter(s=>b.lines.has(s)))+'</details>';
+}
+$('canvas').onclick=e=>{
+ const el=e.target.closest('[data-a]');if(!el)return;
+ const i=+el.dataset.a;pick(i,el.dataset.b===undefined?closest(i):+el.dataset.b);
+};
+$('canvas').onkeydown=e=>{if(e.target.tagName==='g'&&['Enter',' '].includes(e.key)){e.preventDefault();pick(+e.target.dataset.a,closest(+e.target.dataset.a))}};
+$('left').onchange=e=>{const i=+e.target.value;pick(i,i===other?selected:other)};
+$('right').onchange=e=>{const i=+e.target.value;pick(i===selected?other:selected,i)};
+$('swap').onclick=()=>pick(other,selected);
+$('cut').oninput=render;
+$('map').onclick=()=>{matrix=false;render()};
+$('matrix').onclick=()=>{matrix=true;render()};
+$('demo').onclick=demo;
+async function readFiles(input){
+ const chosen=[...input.files].filter(f=>input.id==='dir'?f.name.toLowerCase()==='skill.md':/\.md$/i.test(f.name));
+ input.value='';
+ if(chosen.length<2||chosen.length>60||chosen.some(f=>f.size>131072)){
+  $('msg').textContent='Select 2–60 Markdown manifests, up to 128 KiB each. Folder mode looks for SKILL.md. Previous view retained.';return;
+ }
+ const used=new Set(),parsed=[];
+ for(const id of ['folder','files','demo'])$(id).disabled=true;
+ try{
+  for(const f of chosen){
+   const parts=f.webkitRelativePath?.split('/')||[];
+   const base=(parts.at(-2)||f.name.replace(/\.md$/i,'')).replace(/[\p{C}]/gu,'').slice(0,90)||'Skill';
+   let label=base,k=2;while(used.has(label))label=base+' ('+(k++)+')';used.add(label);
+   const raw=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer());
+   if(raw.includes('\0'))throw Error();
+   parsed.push(parseSkill(label,raw));
+  }
+  load(parsed,false);
+ }catch{$('msg').textContent='Cannot read selection. Use UTF-8 Markdown with 1–10,000 tokens per body. Previous view retained.'}
+ finally{for(const id of ['folder','files','demo'])$(id).disabled=false}
+}
+for(const [button,input] of [['files','many'],['folder','dir']]){
+ $(button).onclick=()=>$(input).click();$(input).onchange=()=>readFiles($(input));
+}
+$('save').onclick=()=>{
+ const report={threshold:+$('cut').value/100,skills:items.map((s,id)=>({id,label:s.label})),groups,pairs};
+ const link=document.createElement('a');link.download='skillkinship.json';
+ link.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));link.click();
+ setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+demo();
+</script></body></html>
