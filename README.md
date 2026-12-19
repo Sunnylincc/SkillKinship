@@ -16,7 +16,7 @@
 
 - **Network** shows links at or above the threshold. Connected groups share a color. Isolated skills are gray. Positions are schematic. Click a node to see its closest match even if the pair falls below the threshold.
 - **Matrix** shows every pair, including weak matches. Numbers are percentages. Select a cell to compare its row with its column. Changing the threshold regroups rows without changing the scores.
-- **Compare skills** shows distinct lines added or removed from A to B. Swap reverses the direction. Review signals highlight changed mentions of domains, sharing, shell tools, sensitive settings, persistent instructions or bundled resources.
+- **Compare skills** shows distinct lines added or removed from A to B. Swap reverses the direction. Review signals highlight changed English and Chinese mentions of domains, sharing, shell tools, sensitive settings, persistent instructions or bundled resources. Permission wording is also compared by direction: restricted, conditional, permissive, mixed or mention only. For example, changing “Never upload files” to “Always upload files” is potentially relaxed; swapping A and B is potentially tightened. Missing or mixed wording is marked for review, not treated as a permission grant.
 - **Export JSON** saves file labels, group membership, the threshold and pairwise counts and scores. IDs start at zero. The matrix labels start at one.
 
 ## How similarity works
@@ -27,10 +27,10 @@ Groups are connected components. A can connect to B and B to C even when A and C
 
 ## Privacy and scope
 
-The app reads only selected Markdown manifests locally. It does not execute Markdown, fetch URLs, inspect scripts or read referenced resources. The review signals include header text and can match examples. They do not prove access, intent or safety. For a separate review of the full package, see [AgentImmune](https://github.com/Sunnylincc/AgentImmune).
+The app reads only selected Markdown manifests locally. It does not execute Markdown, fetch URLs, inspect scripts or read referenced resources. The review signals include header text and can match examples. Direction is based on clause-level keyword heuristics, not natural-language policy interpretation. It can miss negation, conditions, exceptions, scope, paraphrases, and changes within the same category. It does not prove access, intent or safety. For a separate review of the full package, see [AgentImmune](https://github.com/Sunnylincc/AgentImmune).
 
 Use 2–60 UTF-8 files, up to 128 KiB each and 1–10,000 tokens per body. Folder mode uses parent directory names as labels. Duplicate labels receive numeric suffixes. The app does not persist imported content. File labels in exported reports and text on screen may be sensitive.
 
 ## Development
 
-Edit the single HTML file and reload it in a browser. Run the scoring and grouping tests with Node.js 22+ using `node --test`. Node.js is only needed for development.
+Edit the single HTML file and reload it in a browser. Run the scoring, grouping, bilingual review-signal and permission-direction tests with Node.js 22+ using `node --test`. Node.js is only needed for development.

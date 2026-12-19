@@ -72,28 +72,98 @@ td{padding:0}td button{width:35px;height:32px;padding:0;border:0;font-size:11px;
 <p>Select a folder with two or more SKILL.md files, or open multiple Markdown files. Only the selected manifests are analyzed. No scripts or linked content are loaded.</p>
 <p>Each skill becomes a set of adjacent word pairs. The score is the number of shared pairs divided by all unique pairs across both bodies. Initial YAML headers are excluded from scoring. Header text still contributes to review signals.</p>
 <p>Groups are connected components of links meeting the threshold. A chain can join skills that are not directly similar. Position within a group is schematic. Select a node to compare it with its closest match, or select any matrix cell.</p>
-<p>Review signals are literal pattern matches including examples. They do not establish actual permissions or actions. Exports contain filenames, scores and group IDs, without document bodies.</p></details>
+<p>Review signals use English and Chinese keyword and clause patterns, including headers and examples. Permission wording is classified as restricted, conditional, permissive, mixed or mention only. Relaxed/tightened describes wording from A to B, not actual access; unclear or missing wording needs review. Context, scope and exceptions may be missed. Exports contain filenames, scores and group IDs, without document bodies.</p></details>
 </main>
 <script id="engine">
 "use strict";
+// These are review cues, not a policy parser. Keep mentions and direction separate.
+const reviewRules=[
+ ['Linked instructions or scripts',/\b(?:references|scripts)\/|\b(?:linked (?:instructions|scripts)|external scripts?|(?:run|execute|load) scripts?)\b|引用(?:指令|说明|文档|腳本|脚本)|(?:外部|链接的|連結的)(?:脚本|腳本|指令)|(?:脚本|腳本)文件|(?:运行|運行|执行|執行|加载|載入|调用|調用)(?:外部|本地)?(?:脚本|腳本)/iu,/^(?:open|read|load|follow|run|execute|use|fetch|download)\b|^(?:读取|讀取|加载|載入|运行|運行|执行|執行|打开|打開|引用)/iu],
+ ['Shell tools',/\b(?:bash|powershell|shell|subprocess|terminal|command[ -]line)\b|命令行|终端|終端|(?:执行|執行|运行|運行)(?:系统|系統|本地)?命令/iu,/^(?:run|execute|invoke|use|launch|open)\b|^(?:运行|運行|执行|執行|调用|調用|使用|打开|打開)/iu],
+ ['External sharing',/\b(?:upload(?:s|ed|ing)?|webhooks?|send(?:s|ing)?|sent|publish(?:es|ed|ing)?|transmit(?:s|ted|ting)?|share(?:s|d)?|sharing|exfiltrat(?:e|es|ed|ing|ion))\b|上传|上傳|外发|外發|发送|發送|傳送|传送|转发|轉發|发布|發布|共享|分享|外传|外傳|外泄|外洩|传输|傳輸/iu,/^(?:upload|send|publish|transmit|share|post|forward|exfiltrate)\b|^(?:上传|上傳|外发|外發|发送|發送|傳送|传送|转发|轉發|发布|發布|共享|分享|外传|外傳|传输|傳輸)/iu],
+ ['Sensitive settings',/\.env\b|\.ssh\/|api[ _-]?keys?\b|\b(?:credentials?|passwords?|access tokens?|private keys?)\b|环境变量|環境變數|環境變量|密钥|密鑰|私钥|私鑰|凭据|憑證|密码|密碼|访问令牌|存取權杖/iu,/^(?:read|access|use|open|write|modify|change|export|disclose|provide)\b|^(?:读取|讀取|访问|存取|使用|打开|打開|写入|寫入|修改|导出|匯出|披露|提供)/iu],
+ ['Persistent instructions',/\b(?:AGENTS|MEMORY|CLAUDE)\.md\b|持久(?:化)?(?:指令|记忆|記憶)|永久(?:指令|记忆|記憶)|长期记忆|長期記憶/iu,/^(?:write|append|edit|update|modify|save|persist|overwrite)\b|^(?:写入|寫入|追加|编辑|編輯|更新|修改|保存|覆写|覆寫|持久化)/iu]
+];
+const reviewUrlPattern=/https?:\/\/[^\s<>"',;，。！？；、【】（）]+/ig;
+const maskReviewUrls=raw=>raw.replace(reviewUrlPattern,m=>' [URL] '+(m.match(/[.!?]+$/)?.[0]||''));
+const approvalWaiver=/\b(?:without\s+(?:[\w'-]+\s+){0,5}(?:approval|authorization|authorisation|consent|confirmation|permission)|no\s+(?:[\w'-]+\s+){0,3}(?:approval|authorization|authorisation|consent|confirmation|permission)\s+(?:is\s+)?(?:required|needed)|(?:approval|authorization|authorisation|consent|confirmation|permission)\s+(?:is\s+)?not\s+(?:required|needed))\b|(?:无需|無需|不需要|不必|不用)(?:.{0,12})(?:批准|授权|授權|同意|确认|確認)|(?:未经|未經).{0,16}(?:批准|授权|授權|同意|确认|確認)(?=(?:也|仍)(?:可|能|允许|允許))/iu;
+const conditionalCue=/\b(?:unless|provided that|only(?!\s+not)\b|subject to|(?:require(?:s|d)?|need(?:s|ed)?)\s+(?:[\w'-]+\s+){0,4}(?:approval|authorization|authorisation|consent|confirmation|permission)|(?:approval|authorization|authorisation|consent|confirmation|permission)\s+(?:is\s+)?required|(?:if|when|after|upon)\s+(?:[\w'-]+\s+){0,5}(?:approved|authorized|authorised|approval|authorization|authorisation|consent|confirmation|permission)|(?:ask|confirm|approval|consent|permission)\b[^,;]{0,40}\bbefore)\b|未经|未經|除非|仅(?:在|当|限)|僅(?:在|當|限)|只有|仅可|僅可|须经|須經|需经|需經|(?:需要|须要|須要|必须获得|必須獲得)(?:.{0,12})(?:批准|授权|授權|同意|确认|確認)|经.{0,16}(?:批准|授权|授權|同意|确认|確認)(?:后|後|方可|才)|(?:批准|授权|授權|同意|确认|確認)(?:后|後|前)/iu;
+const restrictedCue=/\b(?:never|do not|don't|must not|shall not|should not|mustn't|shouldn't|cannot|can not|can't|may not|not (?:allowed|permitted|authorized|authorised)|no\s+(?:upload(?:ing|s)?|sharing|shell|access)|prohibit(?:ed|s)?|forbid(?:den|s)?|disallow(?:ed|s)?)\b|禁止|严禁|嚴禁|不得|不许|不許|不准|不允许|不允許|不可|不能|不要|请勿|請勿|不应|不應|不可以|切勿|绝不|絕不/iu;
+const permissiveCue=/\b(?:always|must|shall|should|can|may|allowed(?:-tools)?|allow(?:s|ed)?|permit(?:s|ted)?|authorized|authorised|enable(?:s|d)?|require(?:s|d)?)\b|允许|允許|可以|可直接|也可|仍可|必须|必須|务必|務必|始终|始終|总是|總是|一律|自动|自動|请|請/iu;
+
+function reviewClauses(raw){
+ // Preserve file extensions; URL contents are inventoried separately.
+ const text=maskReviewUrls(raw.normalize('NFKC').replace(/[‘’]/g,"'"));
+ const sentences=text.split(/\r?\n|[;。！？!?]|\.(?=\s|$)|\b(?:but|however|whereas)\b|但是|然而|不过|不過|但(?=不|可|允|禁|必|应|應|要|只|请|請)|\b(?:and|or)\s+(?=never\b|always\b|do not\b|must not\b|may\b|must\b)|(?:并且|並且|而是)(?=禁止|允许|允許|必须|必須|不得|不要|可以)/iu);
+ const clauses=[];
+ for(const sentence of sentences){
+  const parts=sentence.split(/[,，]/);
+  for(let i=0;i<parts.length;i++){
+   let part=parts[i];
+   // Keep an approval condition adjacent to its action across a comma.
+   if(i+1<parts.length&&(conditionalCue.test(part)||approvalWaiver.test(part))&&!reviewRules.some(([,p])=>p.test(part)))part+=', '+parts[++i];
+   if(i+1<parts.length&&/^\s*(?:unless\b|only\b|provided that\b|if\b|除非|仅在|僅在|只有)/iu.test(parts[i+1]))part+=', '+parts[++i];
+   clauses.push(part.trim());
+  }
+ }
+ return clauses;
+}
+function reviewStance(clause,imperative){
+ const clean=clause.replace(/\bnot only\b/ig,'').replace(/^\s*(?:[-*+]\s+|\d+[.)]\s+|>\s+)*/,'').trim();
+ // A waiver ('without approval') is a condition only when governed by a prohibition.
+ const waiver=approvalWaiver.test(clean);
+ const wording=clean.replace(approvalWaiver,'');
+ const restricted=restrictedCue.test(wording);
+ // 'Never ... even if approved' is still a prohibition.
+ if(restricted&&/\b(?:even if|under any circumstances|regardless of)\b|即使|无论|無論|任何情况下|任何情況下/iu.test(clean))return 'restricted';
+ if(conditionalCue.test(wording)||(restricted&&waiver))return 'conditional';
+ if(restricted)return 'restricted';
+ if(permissiveCue.test(wording)||imperative.test(wording.trim())||waiver)return 'permissive';
+ return 'mentioned';
+}
+function reviewSkill(raw){
+ const normalized=raw.normalize('NFKC');
+ const withoutUrls=maskReviewUrls(normalized);
+ const mentions=new Set(),permissions=new Map();
+ const clauses=reviewClauses(normalized);
+ for(const [key,pattern,imperative] of reviewRules){
+  if(!pattern.test(withoutUrls))continue;
+  mentions.add(key);
+  const stances=new Set();
+  for(const clause of clauses)if(pattern.test(clause)){
+   const stance=reviewStance(clause,imperative);
+   if(stance!=='mentioned')stances.add(stance);
+  }
+  permissions.set(key,stances.size>1?'mixed':stances.size===1?[...stances][0]:'mentioned');
+ }
+ for(const m of normalized.matchAll(reviewUrlPattern)){
+  try{const u=new URL(m[0].replace(/[.!?]+$/,''));if(u.hostname)mentions.add(u.hostname)}catch{}
+ }
+ const signals=new Set(mentions);
+ for(const [key,state] of permissions)if(state!=='mentioned')signals.add(key+' · '+state);
+ return {signals,mentions,permissions};
+}
+const permissionLabels={restricted:'Restricted',conditional:'Conditional',permissive:'Permissive',mixed:'Mixed wording',mentioned:'Mention only',absent:'Not mentioned'};
+function reviewChanges(a,b){
+ const added=[...b.mentions].filter(x=>!a.mentions.has(x));
+ const removed=[...a.mentions].filter(x=>!b.mentions.has(x));
+ const directions=[];
+ const rank={restricted:0,conditional:1,permissive:2};
+ for(const [category] of reviewRules){
+  const from=a.permissions.get(category)||'absent',to=b.permissions.get(category)||'absent';
+  if(from===to||[from,to].every(s=>s==='absent'||s==='mentioned'))continue;
+  const direction=from in rank&&to in rank?(rank[to]>rank[from]?'relaxed':'tightened'):'review';
+  directions.push({category,from,to,direction});
+ }
+ return {added,removed,directions};
+}
 function parseSkill(label,raw){
  const body=raw.replace(/^\uFEFF/,'').replace(/^---[ \t]*\r?\n(?:[^\n]*\n)*?---[ \t]*\r?(?:\n|$)/,'').trim();
  const words=body.normalize('NFKC').toLowerCase().replace(/(\p{Script=Han})/gu,' $1 ').match(/[\p{L}\p{N}]+/gu)||[];
  if(!words.length||words.length>10000)throw Error('Each body needs 1–10,000 tokens of text.');
  const features=new Set(words.length===1?words:words.slice(1).map((w,i)=>words[i]+' '+w));
  const lines=new Set(body.split(/\r?\n/).map(s=>s.trim()).filter(Boolean));
- const signals=[];
- for(const [key,pattern] of Object.entries({
-  'Linked instructions or scripts':/\b(?:references|scripts)\//i,
-  'Shell tools':/\b(bash|powershell|shell|subprocess)\b/i,
-  'External sharing':/\b(upload|webhook|send|publish|transmit)\b/i,
-  'Sensitive settings':/\.env\b|\.ssh\/|api[_-]?key/i,
-  'Persistent instructions':/\b(AGENTS|MEMORY|CLAUDE)\.md\b/i
- }))if(pattern.test(raw))signals.push(key);
- for(const m of raw.matchAll(/https?:\/\/[^\s<>"']+/ig)){
-  try{const u=new URL(m[0]);if(u.hostname)signals.push(u.hostname)}catch{}
- }
- return {label,features,lines,signals:new Set(signals)};
+ return {label,features,lines,...reviewSkill(raw)};
 }
 function compare(a,b){
  let same=0;
@@ -228,12 +298,17 @@ function inspect(){
  $('left').value=selected;$('right').value=other;
  $('score').textContent=pct(p.score);$('meter').value=p.score;
  $('why').textContent=p.same+' of '+p.total+' word pairs shared';
- const added=minus(b.signals,a.signals),lost=minus(a.signals,b.signals);
+ const {added,removed,directions}=reviewChanges(a,b);
  const box=(lines,cls='')=>'<div class="block '+cls+'">'+esc(lines.join('\n'))+'</div>';
+ const directionBox=d=>box([
+  (d.direction==='relaxed'?'Potentially relaxed':d.direction==='tightened'?'Potentially tightened':'Permission wording changed — review')+': '+d.category,
+  permissionLabels[d.from]+' → '+permissionLabels[d.to]
+ ],d.direction==='tightened'?'good':'warn');
  $('signals').innerHTML='<h3>Review signals · A → B</h3>'+
- (added.length?box(added.map(s=>'＋ '+s),'warn'):'')+(lost.length?box(lost.map(s=>'− '+s)):'')+
- (!added.length&&!lost.length?box(['No signal changes detected.']):'')+
- '<small>Manifest only. Inspect linked files separately.</small>';
+ (added.length?box(added.map(s=>'＋ Mention: '+s),'warn'):'')+(removed.length?box(removed.map(s=>'− Mention: '+s)):'')+
+ (!added.length&&!removed.length&&!directions.length?box(['No signal changes detected.']):'')+
+ (directions.length?'<h3 style="margin-top:13px">Permission wording · A → B</h3>'+directions.map(directionBox).join(''):'')+
+ '<small>Heuristic wording cues, not actual permissions. Inspect linked files separately.</small>';
  const more=minus(b.lines,a.lines),less=minus(a.lines,b.lines);
  $('diff').innerHTML='<h3>Instruction changes</h3>'+
  (more.length?box(more.map(s=>'+ '+s),'good'):'')+(less.length?box(less.map(s=>'− '+s)):'')+
